@@ -7,8 +7,6 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { useState, useEffect } from "react";
 
 import { useAuth } from "@/hooks/useAuth";
@@ -26,7 +24,6 @@ const ManageInvestment = () => {
   const { investment, withdrawableBalance } = location.state || {};
   const { user } = useAuth();
   const { toast } = useToast();
-  const [reinvestAmount, setReinvestAmount] = useState("");
   const [activeReferralsCount, setActiveReferralsCount] = useState<number | null>(null);
 
   useEffect(() => {
@@ -41,68 +38,6 @@ const ManageInvestment = () => {
         });
     }
   }, [user]);
-
-  const handleReinvest = async (reinvestAll = false) => {
-    if (!user) {
-      toast({
-        title: "Error",
-        description: "You must be logged in to re-invest.",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    const amountToReinvest = reinvestAll ? ((investment.amount || 0) + (investment.return || 0)) : Number(reinvestAmount);
-
-    if (!amountToReinvest) {
-      toast({
-        title: "Error",
-        description: "Please enter an amount to re-invest.",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    if (amountToReinvest > ((investment.amount || 0) + (investment.return || 0))) {
-      toast({
-        title: "Error",
-        description: "You cannot reinvest more than the capital and profit.",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    // Calculate how much should go to the user's balance
-    const remainingCapitalAndProfit = ((investment.amount || 0) + (investment.return || 0)) - amountToReinvest;
-    const totalToAddToWithdrawable = remainingCapitalAndProfit + (investment.bonus || 0);
-
-    try {
-      const { data, error } = await supabase.rpc('reinvest_investment', {
-        p_user_id: user.id,
-        p_old_investment_id: id,
-        p_amount_to_reinvest: amountToReinvest,
-        p_amount_to_balance: totalToAddToWithdrawable
-      });
-
-      if (error) throw error;
-
-      if (data.success) {
-        toast({
-          title: "Re-investment successful",
-          description: `You have successfully re-invested ₦${amountToReinvest.toLocaleString()}.`,
-        });
-        navigate("/dashboard");
-      } else {
-        throw new Error(data.message);
-      }
-    } catch (error: any) {
-      toast({
-        title: "Error re-investing",
-        description: error.message,
-        variant: "destructive",
-      });
-    }
-  };
 
   const handleWithdraw = async () => {
     if (!user) return;
@@ -235,39 +170,7 @@ const ManageInvestment = () => {
                         <h3 className="text-xl font-black uppercase tracking-tight">Post-Maturity Options</h3>
                     </div>
                     
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                        <div className="p-8 bg-slate-900/50 rounded-[2rem] border border-white/5 space-y-6">
-                            <div className="space-y-2">
-                                <Label htmlFor="reinvest-amount" className="text-xs font-black uppercase tracking-widest text-muted-foreground">Custom Re-investment</Label>
-                                <div className="relative">
-                                    <Input
-                                        id="reinvest-amount"
-                                        type="number"
-                                        placeholder="Enter amount to re-trade..."
-                                        value={reinvestAmount}
-                                        onChange={(e) => setReinvestAmount(e.target.value)}
-                                        className="h-16 pl-10 rounded-2xl bg-background border-2 border-white/5 font-black text-lg"
-                                    />
-                                    <div className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground font-black">₦</div>
-                                </div>
-                            </div>
-                            <div className="flex flex-col gap-3">
-                                <Button
-                                    onClick={() => handleReinvest(false)}
-                                    className="h-14 rounded-xl font-black uppercase tracking-widest bg-primary text-primary-foreground shadow-lg shadow-primary/20"
-                                >
-                                    Confirm Partial Re-trade
-                                </Button>
-                                <Button
-                                    onClick={() => handleReinvest(true)}
-                                    variant="outline"
-                                    className="h-14 rounded-xl font-black uppercase tracking-widest border-2"
-                                >
-                                    Re-trade Capital + Profit
-                                </Button>
-                            </div>
-                        </div>
-
+                    <div className="grid grid-cols-1 gap-8">
                         <div className="p-8 bg-emerald-500/[0.03] rounded-[2rem] border-2 border-emerald-500/10 flex flex-col justify-between">
                             <div className="space-y-3">
                                 <h4 className="text-lg font-black text-white uppercase tracking-tight">Full Withdrawal</h4>

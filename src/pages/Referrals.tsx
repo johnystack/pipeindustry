@@ -44,7 +44,7 @@ const Referrals = () => {
     total_earned: 0,
     currentLevel: "Level 0",
     currentPercent: 0,
-    nextTierReq: 2,
+    nextTierReq: 3,
   });
   const [recentReferrals, setRecentReferrals] = useState<Referral[]>([]);
   const [commissionEarnings, setCommissionEarnings] = useState<CommissionEarning[]>([]);
@@ -127,30 +127,30 @@ const Referrals = () => {
   const commissionStructure = [
     {
       level: "Level 1",
-      requirement: "2 Referrals",
+      requirement: "3-4 Referrals",
       percentage: "5%",
-      description: "Direct referral commission",
+      description: "Direct referral commission (first trade)",
       color: "bg-blue-500",
     },
     {
       level: "Level 2",
-      requirement: "3-5 Referrals",
+      requirement: "5-7 Referrals",
       percentage: "10%",
-      description: "Increased commission tier",
+      description: "Increased commission tier (first trade)",
       color: "bg-emerald-500",
     },
     {
       level: "Level 3",
-      requirement: "6-8 Referrals",
+      requirement: "8-15 Referrals",
       percentage: "15%",
-      description: "Advanced referral rewards",
+      description: "Advanced referral rewards (first trade)",
       color: "bg-purple-500",
     },
     {
       level: "Level 4",
-      requirement: "9+ Referrals",
+      requirement: "16+ Referrals",
       percentage: "20%",
-      description: "Elite partner commission",
+      description: "Elite partner commission (first trade)",
       color: "bg-orange-600",
     },
   ];

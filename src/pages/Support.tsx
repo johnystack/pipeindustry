@@ -84,9 +84,9 @@ const Support = () => {
             "Returns are calculated daily and credited to your account. You can see your daily profits in your dashboard, and withdrawals are available according to your plan terms.",
         },
         {
-          question: "Can I reinvest my profits?",
+          question: "How do I start a new plan after my investment ends?",
           answer:
-            "Yes, you can reinvest your profits into any available plan to compound your earnings. This is a great way to maximize your investment growth over time.",
+            "Once your investment plan completes, withdraw your funds and start a new trade by crediting the company account directly from the Invest page.",
         },
       ],
     },
@@ -118,12 +118,12 @@ const Support = () => {
         {
           question: "How does the referral program work?",
           answer:
-            "Share your unique referral link with friends. When they sign up and make their first investment, you earn a commission. Higher-tier plans offer better referral rates.",
+            "Share your unique referral link with friends. Once you reach 3 active referrals, you earn a one-time commission on each new referral's first approved investment.",
         },
         {
           question: "What are the referral commission rates?",
           answer:
-            "Commission rates vary by plan: Starter (5%), Silver (7%), Gold (10%), VIP (15%). Commissions are paid instantly when your referrals invest.",
+            "Commission rates scale with your active referrals: 0-2 referrals (0%), 3-4 referrals (5%), 5-7 referrals (10%), 8-15 referrals (15%), and 16+ referrals (20%), paid once on each new referral's first approved investment.",
         },
         {
           question: "Is there a limit to how many people I can refer?",

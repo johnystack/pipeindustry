@@ -28,7 +28,6 @@ import {
   Building2,
   ShieldCheck,
   Zap,
-  RefreshCcw,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { cn } from "@/lib/utils";
@@ -56,8 +55,6 @@ const Withdraw = () => {
   const [userProfile, setUserProfile] = useState<any>(null);
   const [totalCommissionDue, setTotalCommissionDue] = useState(0);
   const [pendingInvestments, setPendingInvestments] = useState<any[]>([]);
-  const [reinvestableInvestments, setReinvestableInvestments] = useState<any[]>([]);
-  const [reinvesting, setReinvesting] = useState<string | null>(null);
   const [withdrawalFeePercent, setWithdrawalFeePercent] = useState(6.67);
 
   // Receipt Modal State
@@ -71,7 +68,7 @@ const Withdraw = () => {
       setLoading(true);
       
       // Fetch profile, settings, and pending commissions
-      const [profileRes, settingsRes, investmentsRes, reinvestRes] = await Promise.all([
+      const [profileRes, settingsRes, investmentsRes] = await Promise.all([
         supabase
           .from("profiles")
           .select("withdrawable_balance, bank_name, account_number, account_name")
@@ -87,13 +84,7 @@ const Withdraw = () => {
           .select("*")
           .eq("user_id", user.id)
           .eq("status", "completed")
-          .eq("commission_paid", false),
-        supabase
-          .from("investments")
-          .select("*")
-          .eq("user_id", user.id)
-          .eq("status", "completed")
-          .eq("reinvested", false)
+          .eq("commission_paid", false)
       ]);
 
       if (profileRes.error) {
@@ -125,10 +116,6 @@ const Withdraw = () => {
         setTotalCommissionDue(commission);
       }
 
-      if (!reinvestRes.error) {
-        setReinvestableInvestments(reinvestRes.data || []);
-      }
-
       setLoadingBalance(false);
 
       const { data: historyData, error: historyError } = await supabase
@@ -153,29 +140,6 @@ const Withdraw = () => {
 
   const feeAmount = totalCommissionDue;
   const netAmount = Math.max(0, Number(amount) - feeAmount);
-
-  const handleReinvest = async (investmentId: string) => {
-    setReinvesting(investmentId);
-    try {
-      const { data, error } = await supabase.rpc('reinvest_capital_from_balance', {
-        p_user_id: user?.id,
-        p_old_investment_id: investmentId
-      });
-
-      if (error) throw error;
-
-      if (data.success) {
-        toast({ title: "Reinvestment Successful", description: data.message });
-        await fetchData();
-      } else {
-        throw new Error(data.message);
-      }
-    } catch (error: any) {
-      toast({ title: "Reinvestment Failed", description: error.message, variant: "destructive" });
-    } finally {
-      setReinvesting(null);
-    }
-  };
 
   const handleWithdraw = async () => {
     if (!user) return;
@@ -281,59 +245,6 @@ const Withdraw = () => {
       </div>
 
       <div className="space-y-8">
-        {reinvestableInvestments.length > 0 && (
-          <div className="animate-in fade-in slide-in-from-top-4 duration-700">
-            <Card className="bg-slate-900/30 border-primary/20 shadow-2xl rounded-3xl overflow-hidden border-2">
-              <CardHeader className="p-6 md:p-8 border-b border-white/5 bg-primary/10">
-                <CardTitle className="text-xl font-black uppercase tracking-tighter flex items-center gap-3 italic">
-                  <RefreshCcw className="h-6 w-6 text-primary animate-spin-slow" /> Perfect Reinvestment
-                </CardTitle>
-                <CardDescription className="text-[10px] font-black uppercase tracking-widest text-primary/60">
-                  Keep your capital working. Reinvest instantly from your internal balance.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="p-6 md:p-8">
-                <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {reinvestableInvestments.map((inv) => (
-                    <div key={inv.id} className="group relative bg-slate-950/50 rounded-2xl border border-white/5 p-6 space-y-4 hover:border-primary/50 transition-all overflow-hidden">
-                      <div className="absolute top-0 right-0 p-2 opacity-10 group-hover:opacity-20 transition-opacity">
-                        <Zap className="h-12 w-12 text-primary" />
-                      </div>
-                      <div className="space-y-1 relative">
-                        <p className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">{inv.plan_name}</p>
-                        <p className="text-2xl font-black italic tracking-tighter text-white">₦{inv.amount.toLocaleString()}</p>
-                      </div>
-                      <div className="pt-2">
-                        <Button 
-                          onClick={() => handleReinvest(inv.id)}
-                          disabled={withdrawableBalance < inv.amount || !!reinvesting}
-                          className={cn(
-                            "w-full h-12 font-black text-[10px] tracking-[0.2em] uppercase italic rounded-xl transition-all shadow-lg",
-                            withdrawableBalance >= inv.amount 
-                              ? "bg-primary hover:bg-primary/90 text-primary-foreground shadow-primary/20" 
-                              : "bg-slate-800 text-muted-foreground opacity-50 cursor-not-allowed border border-white/5"
-                          )}
-                        >
-                          {reinvesting === inv.id ? (
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                          ) : (
-                            withdrawableBalance >= inv.amount ? "Reinvest Capital" : "Insufficient Balance"
-                          )}
-                        </Button>
-                      </div>
-                      {withdrawableBalance < inv.amount && (
-                        <p className="text-[8px] font-black text-amber-500/80 uppercase text-center italic animate-pulse">
-                          Need ₦{(inv.amount - withdrawableBalance).toLocaleString()} more
-                        </p>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        )}
-
         <TabsContent value="withdraw" className="grid lg:grid-cols-12 gap-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
           <div className="lg:col-span-4 space-y-6 order-first lg:order-last">
             <Card className="bg-slate-900/30 border-white/10 shadow-2xl rounded-3xl overflow-hidden group">

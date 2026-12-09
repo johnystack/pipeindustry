@@ -43,21 +43,21 @@ BEGIN
     WHERE referred_by = p_user_id;
 
     -- 5. Determine tier based strictly on approved active investors
-    IF v_active_count < 2 THEN
+    IF v_active_count < 3 THEN
         v_current_tier := 'Level 0';
-        v_next_tier_req := 2;
-        v_current_percent := 0;
-    ELSIF v_active_count = 2 THEN
-        v_current_tier := 'Level 1';
         v_next_tier_req := 3;
+        v_current_percent := 0;
+    ELSIF v_active_count >= 3 AND v_active_count <= 4 THEN
+        v_current_tier := 'Level 1';
+        v_next_tier_req := 5;
         v_current_percent := 5;
-    ELSIF v_active_count >= 3 AND v_active_count <= 5 THEN
+    ELSIF v_active_count >= 5 AND v_active_count <= 7 THEN
         v_current_tier := 'Level 2';
-        v_next_tier_req := 6;
+        v_next_tier_req := 8;
         v_current_percent := 10;
-    ELSIF v_active_count >= 6 AND v_active_count <= 8 THEN
+    ELSIF v_active_count >= 8 AND v_active_count <= 15 THEN
         v_current_tier := 'Level 3';
-        v_next_tier_req := 9;
+        v_next_tier_req := 16;
         v_current_percent := 15;
     ELSE
         v_current_tier := 'Level 4 (Elite)';

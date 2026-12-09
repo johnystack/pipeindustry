@@ -89,7 +89,9 @@ ALTER TABLE public.investments
   ADD COLUMN IF NOT EXISTS due_date TIMESTAMPTZ,
   ADD COLUMN IF NOT EXISTS approved_at TIMESTAMPTZ,
   ADD COLUMN IF NOT EXISTS bonus NUMERIC DEFAULT 0,
-  ADD COLUMN IF NOT EXISTS commission_paid BOOLEAN DEFAULT false;
+  ADD COLUMN IF NOT EXISTS commission_paid BOOLEAN DEFAULT false,
+  ADD COLUMN IF NOT EXISTS referral_bonus_paid BOOLEAN DEFAULT false,
+  ADD COLUMN IF NOT EXISTS reinvested BOOLEAN DEFAULT false;
 
 -- Ensure investments user_id FK constraint to profiles exists
 DO $$
@@ -259,6 +261,7 @@ END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
 -- REFERRAL SYSTEM: Only count referral bonus & referral counts for approved active/completed investments
+-- Paid once per referred user (only on their 1st approved investment)
 CREATE OR REPLACE FUNCTION public.handle_referral_bonus()
 RETURNS TRIGGER AS $$
 DECLARE
@@ -267,23 +270,49 @@ DECLARE
     v_bonus_percent NUMERIC := 0;
     v_bonus_amount NUMERIC := 0;
     v_investor_name TEXT;
+    v_already_rewarded BOOLEAN := false;
 BEGIN
     IF (TG_OP = 'INSERT' AND NEW.status = 'active') OR
        (TG_OP = 'UPDATE' AND (OLD.status IS DISTINCT FROM NEW.status) AND NEW.status = 'active') THEN
 
-        IF NEW.commission_paid = true THEN
+        IF COALESCE(NEW.referral_bonus_paid, false) = true THEN
             RETURN NEW;
         END IF;
+
+        SELECT referred_by INTO v_referrer_id 
+        FROM public.profiles 
+        WHERE id = NEW.user_id
+        FOR UPDATE;
 
         UPDATE public.profiles 
         SET has_invested = true 
         WHERE id = NEW.user_id;
 
-        SELECT referred_by INTO v_referrer_id 
-        FROM public.profiles 
-        WHERE id = NEW.user_id;
+        IF v_referrer_id IS NOT NULL AND v_referrer_id != NEW.user_id THEN
+            SELECT (
+                COALESCE(NEW.reinvested, false) = true
+                OR EXISTS (
+                    SELECT 1 FROM public.investments
+                    WHERE user_id = NEW.user_id
+                      AND id != NEW.id
+                      AND status IN ('active', 'completed')
+                )
+                OR EXISTS (
+                    SELECT 1 FROM public.transactions
+                    WHERE type = 'referral'
+                      AND referred_user_id = NEW.user_id
+                )
+            ) INTO v_already_rewarded;
 
-        IF v_referrer_id IS NOT NULL THEN
+            IF v_already_rewarded THEN
+                UPDATE public.investments
+                SET referral_bonus_paid = true
+                WHERE id = NEW.id;
+                RETURN NEW;
+            END IF;
+
+            PERFORM 1 FROM public.profiles WHERE id = v_referrer_id FOR UPDATE;
+
             -- Strictly count only referred users who have approved active or completed investments
             SELECT COUNT(DISTINCT user_id) INTO v_active_referrals_count 
             FROM public.investments 
@@ -292,13 +321,13 @@ BEGIN
                   SELECT id FROM public.profiles WHERE referred_by = v_referrer_id
               );
 
-            IF v_active_referrals_count = 2 THEN
+            IF v_active_referrals_count >= 3 AND v_active_referrals_count <= 4 THEN
                 v_bonus_percent := 5;
-            ELSIF v_active_referrals_count >= 3 AND v_active_referrals_count <= 5 THEN
+            ELSIF v_active_referrals_count >= 5 AND v_active_referrals_count <= 7 THEN
                 v_bonus_percent := 10;
-            ELSIF v_active_referrals_count >= 6 AND v_active_referrals_count <= 8 THEN
+            ELSIF v_active_referrals_count >= 8 AND v_active_referrals_count <= 15 THEN
                 v_bonus_percent := 15;
-            ELSIF v_active_referrals_count >= 9 THEN
+            ELSIF v_active_referrals_count >= 16 THEN
                 v_bonus_percent := 20;
             ELSE
                 v_bonus_percent := 0;
@@ -324,7 +353,7 @@ BEGIN
                     'referral',
                     v_bonus_amount,
                     'completed',
-                    v_bonus_percent || '% Commission from ' || v_investor_name || '''s trade',
+                    v_bonus_percent || '% Commission from ' || v_investor_name || '''s first trade',
                     'REF-' || NEW.id || '-' || extract(epoch from now())::text,
                     NEW.user_id
                 );
@@ -332,11 +361,11 @@ BEGIN
                 UPDATE public.profiles 
                 SET referral_earnings = COALESCE(referral_earnings, 0) + v_bonus_amount
                 WHERE id = v_referrer_id;
-
-                UPDATE public.investments 
-                SET commission_paid = true 
-                WHERE id = NEW.id;
             END IF;
+
+            UPDATE public.investments 
+            SET referral_bonus_paid = true 
+            WHERE id = NEW.id;
         END IF;
     END IF;
     RETURN NEW;
@@ -367,21 +396,21 @@ BEGIN
     FROM public.profiles 
     WHERE referred_by = p_user_id;
 
-    IF v_active_count < 2 THEN
+    IF v_active_count < 3 THEN
         v_current_tier := 'Level 0';
-        v_next_tier_req := 2;
-        v_current_percent := 0;
-    ELSIF v_active_count = 2 THEN
-        v_current_tier := 'Level 1';
         v_next_tier_req := 3;
+        v_current_percent := 0;
+    ELSIF v_active_count >= 3 AND v_active_count <= 4 THEN
+        v_current_tier := 'Level 1';
+        v_next_tier_req := 5;
         v_current_percent := 5;
-    ELSIF v_active_count >= 3 AND v_active_count <= 5 THEN
+    ELSIF v_active_count >= 5 AND v_active_count <= 7 THEN
         v_current_tier := 'Level 2';
-        v_next_tier_req := 6;
+        v_next_tier_req := 8;
         v_current_percent := 10;
-    ELSIF v_active_count >= 6 AND v_active_count <= 8 THEN
+    ELSIF v_active_count >= 8 AND v_active_count <= 15 THEN
         v_current_tier := 'Level 3';
-        v_next_tier_req := 9;
+        v_next_tier_req := 16;
         v_current_percent := 15;
     ELSE
         v_current_tier := 'Level 4 (Elite)';
